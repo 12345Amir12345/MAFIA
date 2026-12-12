@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>МАФИЯ: NOIR SYNDICATE — Онлайн-игра с друзьями</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel, Cormorant Garamond, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --gold-primary: #eab308;
+      --gold-light: #fef08a;
+      --crimson-primary: #e11d48;
+      --bg-night: #06080f;
+      --bg-day: #141926;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: #06080f;
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 1.2s ease;
+    }
+    body.theme-day {
+      background: radial-gradient(circle at 50% 0%, #27221c 0%, #111520 55%, #080a12 100%);
+    }
+    body.theme-night {
+      background: radial-gradient(circle at 50% 0%, #190c18 0%, #090c16 55%, #04050a 100%);
+    }
+    .font-noir {
+      font-family: 'Cinzel', serif;
+    }
+    .font-serif-editorial {
+      font-family: 'Cormorant Garamond', serif;
+    }
+
+    /* Атмосферный фон ночного города (SVG силуэт + звёзды + прожекторы) */
+    #cityscape-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .glass-noir {
+      background: rgba(12, 16, 28, 0.82);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(234, 179, 8, 0.22);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72);
+    }
+    .glass-crimson {
+      background: rgba(24, 10, 18, 0.86);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(225, 29, 72, 0.35);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
+    }
+    .art-deco-border {
+      position: relative;
+    }
+    .art-deco-border::before {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(234, 179, 8, 0.14);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    /* 3D Flip анимация карты роли */
+    .flip-card {
+      perspective: 1000px;
+      cursor: pointer;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.75s cubic-bezier(0.4, 0.2, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card.flipped .flip-card-inner {
+      transform: rotateY(180deg);
+    }
+    .flip-card-front, .flip-card-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 1.25rem;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Рамки аватаров из магазина */
+    .frame-default { border: 2px solid rgba(148, 163, 184, 0.5); }
+    .frame-gold    { border: 2px solid #facc15; box-shadow: 0 0 14px rgba(250, 204, 21, 0.45); }
+    .frame-crimson { border: 2px solid #f43f5e; box-shadow: 0 0 14px rgba(244, 63, 94, 0.5); }
+    .frame-emerald { border: 2px solid #10b981; box-shadow: 0 0 14px rgba(16, 185, 129, 0.45); }
+    .frame-royal   { border: 2px solid #a855f7; box-shadow: 0 0 16px rgba(168, 85, 247, 0.55); }
+
+    /* Пульсация таймера */
+    @keyframes urgentPulse {
+      0%, 100% { transform: scale(1); color: #f43f5e; }
+      50% { transform: scale(1.08); color: #fda4af; }
+    }
+    .timer-urgent {
+      animation: urgentPulse 0.9s infinite;
+    }
+
+    /* Скроллбар */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(234, 179, 8, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="theme-night text-slate-100 flex flex-col">
+
+  <!-- Декоративный фон города в стиле Neo-Art-Deco -->
+  <div id="cityscape-bg">
+    <div id="sky-glow" class="absolute inset-0 transition-opacity duration-1000 opacity-90"
+      style="background: radial-gradient(circle at 78% 16%, rgba(250, 204, 21, 0.14) 0%, transparent 38%), radial-gradient(circle at 20% 25%, rgba(225, 29, 72, 0.12) 0%, transparent 45%);">
+    </div>
+    <!-- Луна / Солнце -->
+    <div id="celestial-orb" class="absolute top-12 right-12 sm:right-24 w-20 h-20 rounded-full transition-all duration-1000"
+      style="background: radial-gradient(circle, #fef9c3 15%, rgba(253, 224, 71, 0.25) 65%, transparent 75%); box-shadow: 0 0 60px rgba(253, 224, 71, 0.35);">
+    </div>
+    <!-- Силуэт небоскрёбов Art-Deco -->
+    <svg class="absolute bottom-0 left-0 w-full h-48 sm:h-64 opacity-35" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <path fill="#03050a" d="M0,320 L0,180 L60,180 L60,120 L95,90 L130,120 L130,210 L190,210 L190,80 L235,40 L280,80 L280,190 L340,190 L340,140 L410,140 L410,230 L470,230 L470,60 L510,20 L550,60 L550,200 L620,200 L620,110 L690,110 L690,220 L760,220 L760,75 L805,35 L850,75 L850,185 L920,185 L920,130 L990,130 L990,210 L1060,210 L1060,55 L1105,15 L1150,55 L1150,195 L1220,195 L1220,120 L1300,120 L1300,200 L1370,200 L1370,150 L1440,150 L1440,320 Z"></path>
+      <!-- Огни окон небоскрёбов -->
+      <g fill="#eab308" opacity="0.45">
+        <rect x="215" y="95" width="6" height="10" /><rect x="235" y="95" width="6" height="10" /><rect x="255" y="125" width="6" height="10" />
+        <rect x="495" y="75" width="6" height="10" /><rect x="515" y="105" width="6" height="10" /><rect x="495" y="135" width="6" height="10" />
+        <rect x="785" y="90" width="6" height="10" /><rect x="815" y="115" width="6" height="10" /><rect x="795" y="145" width="6" height="10" />
+        <rect x="1085" y="75" width="6" height="10" /><rect x="1115" y="95" width="6" height="10" /><rect x="1095" y="130" width="6" height="10" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Всплывающие уведомления -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-full max-w-md px-4 pointer-events-none"></div>
+
+  <!-- Верхняя навигационная панель -->
+  <header class="relative z-20 border-b border-amber-500/20 bg-slate-950/75 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Логотип -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="confirmLeaveToMainMenu()">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 via-yellow-600 to-rose-700 flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-300/40">
+          <span class="font-noir font-black text-xl text-slate-950">M</span>
+        </div>
+        <div>
+          <h1 class="font-noir text-lg sm:text-2xl font-black tracking-wider bg-gradient-to-r from-amber-200 via-yellow-400 to-rose-400 bg-clip-text text-transparent">
+            МАФИЯ: NOIR SYNDICATE
+          </h1>
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span id="online-status-dot" class="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Онлайн-сервер подключён
+            </span>
+            <span>•</span>
+            <span>Онлайн с друзьями + ИИ</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Профиль игрока и кнопки управления -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Прогресс / Уровень / ELO -->
+        <div class="px-3 py-1.5 rounded-2xl bg-slate-900/90 border border-amber-500/30 flex items-center gap-2.5">
+          <span id="header-avatar" class="text-xl">🕵️</span>
+          <div class="hidden sm:block">
+            <div class="flex items-center gap-1.5">
+              <span id="header-rank-name" class="text-xs font-bold text-amber-300">Новичок (Ур. 1)</span>
+              <span id="header-elo" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">1000 ELO</span>
+            </div>
+            <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+              <div id="header-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-200" style="width: 25%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Фишки Синдиката -->
+        <div class="px-3 py-2 rounded-2xl bg-slate-900/90 border border-amber-400/30 flex items-center gap-1.5" title="Фишки Синдиката">
+          <span class="text-sm">🪙</span>
+          <span id="header-chips" class="font-noir font-bold text-xs sm:text-sm text-amber-300">300</span>
+        </div>
+
+        <button onclick="openModal('modal-shop')" class="px-3 py-2 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-bold transition flex items-center gap-1.5">
+          <span>🎩</span>
+          <span class="hidden md:inline">Бутик</span>
+        </button>
+
+        <button onclick="openModal('modal-rules')" class="px-3 py-2 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5">
+          <span>📜</span>
+          <span class="hidden md:inline">Роли и правила</span>
+        </button>
+
+        <button onclick="toggleAudio()" id="btn-audio" class="p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs transition" title="Звуковые эффекты">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- ЭКРАН 1: ГЛАВНОЕ МЕНЮ (СОЗДАНИЕ / ПОИСК КОМНАТ И ПРОФИЛЬ)              -->
+  <!-- ===================================================================== -->
+  <main id="screen-home" class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Левая колонка: Карточка игрока и прогресс (5 колонок) -->
+    <section class="lg:col-span-5 glass-noir art-deco-border rounded-3xl p-5 sm:p-6 flex flex-col gap-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-noir uppercase tracking-widest text-amber-400">ДОСЬЕ ИГРОКА</span>
+          <h2 class="font-noir text-xl font-bold text-white mt-0.5">Ваш образ в Синдикате</h2>
+        </div>
+        <span id="profile-stats-badge" class="text-xs text-slate-400 font-medium">Побед: 0 / Матчей: 0</span>
+      </div>
+
+      <!-- Аватар + Имя + Титул -->
+      <div class="flex items-center gap-4">
+        <div id="preview-avatar-box" class="w-20 h-20 rounded-2xl bg-slate-900 flex items-center justify-center text-4xl shrink-0 frame-default">
+          🕵️
+        </div>
+        <div class="flex-1 flex flex-col gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Ваше имя за столом:</label>
+            <input type="text" id="input-player-name" maxlength="16" placeholder="Введите имя..."
+              oninput="handleProfileNameChange(this.value)"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-sm font-bold text-white" />
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400">Титул:</span>
+            <span id="preview-title" class="font-bold text-amber-300">«Тень Переулка»</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Выбор аватара -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-2">Выберите персонажа:</label>
+        <div id="avatar-picker-grid" class="grid grid-cols-6 gap-2"></div>
+      </div>
+
+      <!-- Достижения Синдиката -->
+      <div class="pt-3 border-t border-slate-800/80">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-noir uppercase tracking-wider text-amber-400 font-bold">🏆 Достижения и прогресс</span>
+          <span id="achievements-counter" class="text-xs text-slate-400">0 / 4</span>
+        </div>
+        <div id="achievements-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Правая колонка: Мультиплеер с друзьями и список открытых столов (7 колонок) -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- Блок создания и входа в комнату -->
+      <div class="glass-noir art-deco-border rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-noir uppercase tracking-widest text-rose-400">ОНЛАЙН-МУЛЬТИПЛЕЕР</span>
+            <h2 class="font-noir text-xl sm:text-2xl font-bold text-white mt-0.5">Играть с друзьями по сети</h2>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            От 4 до 14 игроков
+          </span>
+        </div>
+
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          Создайте игровой стол, отправьте друзьям <strong>6-значный код</strong> или <strong>прямую ссылку</strong>. Если друзей не хватает — добавьте умных ИИ-игроков одним нажатием!
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <button onclick="createOnlineRoom(true)" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-noir font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-amber-500/20 transition transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2">
+            <span>🏛️ СОЗДАТЬ ОТКРЫТЫЙ СТОЛ</span>
+          </button>
+
+          <button onclick="createOnlineRoom(false)" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rose-700 to-rose-600 hover:from-rose-600 hover:to-rose-500 text-white font-noir font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-rose-600/20 transition transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2">
+            <span>🔐 ПРИВАТНЫЙ СТОЛ ДЛЯ ДРУЗЕЙ</span>
+          </button>
+        </div>
+
+        <!-- Вход по коду комнаты -->
+        <div class="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row gap-2.5">
+          <div class="flex-1 flex items-center gap-2 bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800 focus-within:border-amber-400">
+            <span class="text-xs text-slate-400 whitespace-nowrap">Код комнаты:</span>
+            <input type="text" id="join-code-input" maxlength="6" placeholder="Например: NOIR77"
+              class="w-full bg-transparent font-noir text-sm font-bold text-amber-300 uppercase focus:outline-none tracking-widest" />
+          </div>
+          <button onclick="joinRoomByCode()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/30 text-xs sm:text-sm font-bold text-amber-200 transition whitespace-nowrap">
+            🚪 Войти по коду
+          </button>
+        </div>
+      </div>
+
+      <!-- Список активных публичных комнат в реальном времени -->
+      <div class="glass-noir rounded-3xl p-5 sm:p-6 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <h3 class="font-noir text-base sm:text-lg font-bold text-white">Открытые столы города</h3>
+          </div>
+          <span id="public-rooms-count" class="text-xs text-slate-400">Поиск комнат...</span>
+        </div>
+
+        <div id="public-rooms-list" class="flex flex-col gap-2.5 max-h-64 overflow-y-auto pr-1">
+          <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400 text-center">
+            Загрузка активных столов... Создайте свой стол выше, чтобы начать игру!
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- ЭКРАН 2: ЛОББИ КОМНАТЫ (ОЖИДАНИЕ ДРУЗЕЙ, НАСТРОЙКА РОЛЕЙ И БОТЫ)      -->
+  <!-- ===================================================================== -->
+  <section id="screen-lobby" class="hidden relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-col gap-5">
+
+    <!-- Верхняя карточка комнаты с кодом и ссылкой приглашения -->
+    <div class="glass-noir art-deco-border rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <button onclick="leaveCurrentRoom()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/40 text-xs font-bold text-slate-300 hover:text-rose-200 transition">
+          ← Выйти
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="lobby-visibility-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-500/20 text-amber-300">Открытый стол</span>
+            <span class="text-xs text-slate-400">Хост: <strong id="lobby-host-name" class="text-white">...</strong></span>
+          </div>
+          <div class="flex items-center gap-2.5 mt-1">
+            <span class="text-xs text-slate-400">Код приглашения:</span>
+            <span id="lobby-room-code" class="font-noir text-xl sm:text-2xl font-black text-amber-300 tracking-widest">------</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Кнопки приглашения друзей -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="copyInviteLink()" class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold transition flex items-center gap-2">
+          <span>🔗</span>
+          <span>Скопировать ссылку для друзей</span>
+        </button>
+        <button onclick="addAIBotToLobby()" id="btn-add-bot" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-bold transition flex items-center gap-2">
+          <span>🤖</span>
+          <span>+ Добавить ИИ-игрока</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Основная сетка лобби -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Участники за столом (5 колонок) -->
+      <div class="lg:col-span-5 glass-noir rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h3 class="font-noir text-base font-bold text-white">Участники за столом</h3>
+          <span id="lobby-players-count" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300">1 / 12</span>
+        </div>
+        <div id="lobby-players-list" class="flex flex-col gap-2 max-h-[370px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Настройки партии и ролей (4 колонки) -->
+      <div class="lg:col-span-4 glass-noir rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h3 class="font-noir text-base font-bold text-white">Настройки партии</h3>
+          <span id="settings-lock-hint" class="text-[11px] text-slate-400">Только хост меняет</span>
+        </div>
+
+        <!-- Пресеты баланса -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Баланс ролей:</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="applyRolePreset('classic')" id="preset-classic" class="host-control py-2 px-2.5 rounded-xl text-xs font-bold border border-amber-400 bg-amber-500/20 text-amber-200 transition">
+              🎭 Классика
+            </button>
+            <button onclick="applyRolePreset('syndicate')" id="preset-syndicate" class="host-control py-2 px-2.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-900 text-slate-400 hover:text-white transition">
+              🔥 Синдикат+
+            </button>
+          </div>
+        </div>
+
+        <!-- Тонкая настройка ролей -->
+        <div id="roles-config-list" class="flex flex-col gap-2 text-xs"></div>
+
+        <!-- Длительность фаз и раскрытие ролей -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">День (сек):</label>
+            <select id="cfg-day-sec" onchange="updateRoomSettingsFromUI()" class="host-control w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+              <option value="45">45 сек (Быстро)</option>
+              <option value="65" selected>65 сек (Стандарт)</option>
+              <option value="90">90 сек (Долго)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Ночь (сек):</label>
+            <select id="cfg-night-sec" onchange="updateRoomSettingsFromUI()" class="host-control w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+              <option value="20">20 сек</option>
+              <option value="28" selected>28 сек</option>
+              <option value="40">40 сек</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="cfg-reveal-role" checked onchange="updateRoomSettingsFromUI()" class="host-control rounded accent-amber-500" />
+          <span>Раскрывать роль выбывшего игрока</span>
+        </label>
+
+        <!-- Кнопка старта игры -->
+        <button onclick="startMafiaGame()" id="btn-start-match" class="mt-auto w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-slate-950 font-noir font-black text-sm tracking-wider shadow-lg transition disabled:opacity-40">
+          🎬 НАЧАТЬ ПАРТИЮ (МИН. 4 ИГРОКА)
+        </button>
+      </div>
+
+      <!-- Чат лобби (3 колонки) -->
+      <div class="lg:col-span-3 glass-noir rounded-3xl p-4 sm:p-5 flex flex-col h-[430px]">
+        <div class="text-xs font-noir uppercase tracking-wider text-amber-400 pb-2.5 border-b border-slate-800">
+          💬 Чат комнаты
+        </div>
+        <div id="lobby-chat-box" class="flex-1 overflow-y-auto py-3 flex flex-col gap-2 text-xs"></div>
+        <form onsubmit="sendLobbyChat(event)" class="flex gap-2 pt-2 border-t border-slate-800">
+          <input type="text" id="lobby-chat-input" maxlength="100" placeholder="Сообщение друзьям..."
+            class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+          <button type="submit" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+            ➤
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ЭКРАН 3: ИГРОВОЙ СТОЛ (НОЧЬ, УТРЕННЯЯ ГАЗЕТА, ДЕНЬ И СУД ЛИНЧА)        -->
+  <!-- ===================================================================== -->
+  <section id="screen-game" class="hidden relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 flex-col gap-4">
+
+    <!-- Верхняя статусная строка игры -->
+    <div class="glass-noir rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="game-phase-icon" class="w-11 h-11 rounded-2xl bg-slate-900 border border-amber-400/40 flex items-center justify-center text-2xl">
+          🌙
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="game-phase-title" class="font-noir text-lg sm:text-xl font-black text-amber-300">
+              НОЧЬ 1 — ГОРОД ЗАСЫПАЕТ
+            </h2>
+            <span id="game-alive-counter" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">
+              В живых: 8
+            </span>
+          </div>
+          <p id="game-phase-subtitle" class="text-xs text-slate-300 mt-0.5">
+            Активные роли совершают свой выбор в тишине ночных улиц...
+          </p>
+        </div>
+      </div>
+
+      <!-- Таймер фазы + Кнопка выхода -->
+      <div class="flex items-center gap-3">
+        <div class="px-4 py-2 rounded-2xl bg-slate-950 border border-amber-500/40 flex items-center gap-2">
+          <span class="text-xs text-slate-400">Осталось:</span>
+          <span id="game-phase-timer" class="font-noir text-xl font-black text-amber-300">28с</span>
+        </div>
+        <button onclick="leaveCurrentRoom()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950 border border-slate-700 text-xs font-bold text-slate-300">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Утренняя газета «NOIR CHRONICLE» (появляется при наступлении утра) -->
+    <div id="morning-newspaper" class="hidden glass-crimson rounded-2xl p-4 sm:p-5 border border-amber-400/50">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/30 pb-2 mb-2.5">
+        <span class="font-noir text-xs tracking-widest uppercase text-amber-300">📰 ЭКСТРЕННЫЙ ВЫПУСК «NOIR CHRONICLE»</span>
+        <span id="newspaper-day-label" class="text-xs text-slate-400">Утро 1-го дня</span>
+      </div>
+      <div id="newspaper-headlines" class="font-serif-editorial text-lg sm:text-xl font-bold text-white leading-snug space-y-1"></div>
+    </div>
+
+    <!-- Главная игровая сетка -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+
+      <!-- Левая колонка: Секретная карта роли + Ночные действия / Досье (4 колонки) -->
+      <div class="lg:col-span-4 flex flex-col gap-4">
+
+        <!-- Интерактивная карта роли с переворотом (3D Flip) -->
+        <div class="flip-card h-56 w-full" id="role-flip-card" onclick="this.classList.toggle('flipped')">
+          <div class="flip-card-inner">
+            <!-- Лицевая сторона: Ваша секретная роль -->
+            <div id="role-card-front" class="flip-card-front glass-noir p-4 sm:p-5 flex flex-col justify-between border-2 border-amber-400/50">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-noir uppercase tracking-widest text-amber-300">ВАША СЕКРЕТНАЯ РОЛЬ</span>
+                <span class="text-[11px] text-slate-400">Нажмите, чтобы скрыть ↻</span>
+              </div>
+              <div class="flex items-center gap-3.5 my-auto">
+                <div id="my-role-emoji" class="w-16 h-16 rounded-2xl bg-slate-950/90 border border-amber-400/40 flex items-center justify-center text-4xl shrink-0">
+                  🕵️
+                </div>
+                <div>
+                  <span id="my-role-team-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-300">
+                    Мирный город
+                  </span>
+                  <h3 id="my-role-name" class="font-noir text-xl font-black text-white mt-1">Комиссар</h3>
+                  <p id="my-role-desc" class="text-xs text-slate-300 mt-1 leading-snug">
+                    Каждую ночь проверяет одного жителя и узнаёт, принадлежит ли он к Мафии.
+                  </p>
+                </div>
+              </div>
+              <div id="my-role-extra-info" class="text-[11px] text-amber-300 font-semibold border-t border-slate-800 pt-2">
+                Статус: В игре
+              </div>
+            </div>
+
+            <!-- Обратная сторона: Рубашка карты (для защиты от подглядывания) -->
+            <div class="flip-card-back glass-noir p-5 flex flex-col items-center justify-center text-center border-2 border-amber-500/40">
+              <div class="w-16 h-16 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-3xl mb-2">
+                🎭
+              </div>
+              <div class="font-noir text-base font-bold text-amber-300">КАРТА СКРЫТА</div>
+              <p class="text-xs text-slate-400 mt-1">Нажмите на карту, чтобы посмотреть свою роль</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Панель ночного действия / Журнал проверок -->
+        <div class="glass-noir rounded-2xl p-4 flex flex-col gap-3 flex-1">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span class="font-noir text-xs uppercase tracking-wider text-amber-400 font-bold">📋 Журнал и улики</span>
+            <span id="action-status-pill" class="text-[11px] text-slate-400">Ожидание</span>
+          </div>
+
+          <!-- Блок призыва к действию -->
+          <div id="night-action-prompt" class="p-3 rounded-xl bg-slate-950/90 border border-amber-500/30 text-xs text-slate-200 leading-relaxed">
+            Выберите цель в списке игроков справа, чтобы применить способность.
+          </div>
+
+          <!-- История проверок Комиссара / Дона / Событий -->
+          <div id="personal-clues-log" class="flex-1 overflow-y-auto max-h-48 flex flex-col gap-1.5 text-xs">
+            <div class="text-slate-500 italic">Здесь будут появляться результаты ваших ночных проверок и личные заметки...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Центральная колонка: Стол игроков (Выбор цели ночью / Голосование днём) (4 колонки) -->
+      <div class="lg:col-span-4 glass-noir rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h3 id="players-grid-title" class="font-noir text-sm sm:text-base font-bold text-white">Игроки за столом</h3>
+          <span class="text-[11px] text-slate-400">Метки досье: 🟢 / 🟡 / 🔴</span>
+        </div>
+
+        <div id="game-players-grid" class="flex flex-col gap-2 overflow-y-auto max-h-[450px] pr-1"></div>
+
+        <!-- Кнопка пропуска голосования днём -->
+        <div id="day-vote-controls" class="hidden pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+          <button onclick="submitDayVote('skip')" id="btn-day-skip" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 transition">
+            ⏭️ Воздержаться (Пропустить казнь)
+          </button>
+        </div>
+      </div>
+
+      <!-- Правая колонка: Чат города / Ночной чат Мафии / Чат Призраков (4 колонки) -->
+      <div class="lg:col-span-4 glass-noir rounded-2xl p-4 flex flex-col h-[530px]">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span id="chat-channel-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300">
+              ☀️ Общий чат города
+            </span>
+          </div>
+          <span id="chat-lock-status" class="text-[11px] text-emerald-400">Открыт</span>
+        </div>
+
+        <!-- Лента сообщений -->
+        <div id="game-chat-messages" class="flex-1 overflow-y-auto py-3 flex flex-col gap-2 text-xs"></div>
+
+        <!-- Быстрые тактические реплики -->
+        <div id="quick-phrases-bar" class="flex gap-1.5 mb-2 overflow-x-auto pb-1">
+          <button onclick="sendQuickGamePhrase('Я мирный житель, готов к проверке!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] whitespace-nowrap">Я мирный!</button>
+          <button onclick="sendQuickGamePhrase('Комиссар, вскройся если есть чёрная проверка!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] whitespace-nowrap">Комиссар, итоги?</button>
+          <button onclick="sendQuickGamePhrase('Слишком тихо сидит, проверьте его!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] whitespace-nowrap">Подозрительно молчит</button>
+        </div>
+
+        <!-- Поле ввода -->
+        <form onsubmit="handleGameChatSubmit(event)" class="flex gap-2 pt-2 border-t border-slate-800">
+          <input type="text" id="game-chat-input" maxlength="120" placeholder="Ваше слово за столом..."
+            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+          <button type="submit" id="btn-game-chat-send" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+            ➤
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ЭКРАН 4: ФИНАЛЬНЫЕ ИТОГИ ПАРТИИ (MVP, РАСКРЫТИЕ РОЛЕЙ, ОПЫТ)           -->
+  <!-- ===================================================================== -->
+  <section id="screen-gameover" class="hidden fixed inset-0 z-40 items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="glass-noir art-deco-border rounded-3xl max-w-2xl w-full p-5 sm:p-7 flex flex-col gap-5 my-auto border border-amber-400/50">
+      <div class="text-center">
+        <span id="go-winner-badge" class="px-4 py-1 rounded-full text-xs font-noir font-bold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/40">
+          ФИНАЛ ПАРТИИ
+        </span>
+        <h2 id="go-winner-title" class="font-noir text-3xl sm:text-4xl font-black text-amber-300 mt-2">
+          ПОБЕДА МИРНОГО ГОРОДА!
+        </h2>
+        <p id="go-winner-desc" class="text-xs sm:text-sm text-slate-300 mt-1">
+          Все члены преступного Синдиката обезврежены и отправлены за решётку.
+        </p>
+      </div>
+
+      <!-- Начисленные награды -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-amber-500/30">
+          <div class="text-[11px] text-slate-400">Опыт (XP)</div>
+          <div id="go-reward-xp" class="font-noir text-lg sm:text-xl font-black text-amber-300 mt-0.5">+200 XP</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-amber-500/30">
+          <div class="text-[11px] text-slate-400">Фишки</div>
+          <div id="go-reward-chips" class="font-noir text-lg sm:text-xl font-black text-yellow-300 mt-0.5">+150 🪙</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-emerald-500/30">
+          <div class="text-[11px] text-slate-400">Рейтинг ELO</div>
+          <div id="go-reward-elo" class="font-noir text-lg sm:text-xl font-black text-emerald-400 mt-0.5">+24</div>
+        </div>
+      </div>
+
+      <!-- Полное раскрытие ролей всех участников -->
+      <div>
+        <div class="text-xs font-noir uppercase tracking-wider text-slate-400 mb-2">Раскрытие ролей участников:</div>
+        <div id="go-roles-summary" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button onclick="returnToLobbyFromGameover()" class="flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-noir font-black text-xs sm:text-sm transition">
+          🔄 ВЕРНУТЬСЯ В КОМНАТУ (СЫГРАТЬ ЕЩЁ)
+        </button>
+        <button onclick="leaveCurrentRoom()" class="py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition">
+          В главное меню
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛЬНОЕ ОКНО: БУТИК СИНДИКАТА (МАГАЗИН РАМОК И ТИТУЛОВ)             -->
+  <!-- ===================================================================== -->
+  <div id="modal-shop" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+    <div class="glass-noir rounded-3xl max-w-2xl w-full p-5 sm:p-6 flex flex-col gap-4 max-h-[88vh] overflow-y-auto border border-amber-400/40">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-noir uppercase tracking-widest text-amber-400">ЭКСКЛЮЗИВНЫЙ СТИЛЬ</span>
+          <h3 class="font-noir text-xl font-bold text-white">🎩 Бутик «Noir Syndicate»</h3>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="px-3 py-1 rounded-xl bg-slate-900 border border-amber-400/30 font-noir text-xs font-bold text-amber-300">
+            🪙 <span id="shop-chips-balance">300</span>
+          </span>
+          <button onclick="closeModal('modal-shop')" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
+        </div>
+      </div>
+      <div id="shop-items-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛЬНОЕ ОКНО: ЭНЦИКЛОПЕДИЯ РОЛЕЙ И ПРАВИЛ                           -->
+  <!-- ===================================================================== -->
+  <div id="modal-rules" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+    <div class="glass-noir rounded-3xl max-w-3xl w-full p-5 sm:p-6 flex flex-col gap-4 max-h-[88vh] overflow-y-auto border border-amber-400/40">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-noir uppercase tracking-widest text-amber-400">КОДЕКС ГОРОДА</span>
+          <h3 class="font-noir text-xl font-bold text-white">📜 Справочник ролей и правил</h3>
+        </div>
+        <button onclick="closeModal('modal-rules')" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
+      </div>
+      <div id="rules-roles-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+      <button onclick="closeModal('modal-rules')" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-noir font-bold text-xs sm:text-sm">
+        ПОНЯТНО
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT + FIREBASE REALTIME ENGINE                                 -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc,
+      onSnapshot, collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * 1. КОНФИГУРАЦИЯ FIREBASE И СИНХРОНИЗАЦИИ В РЕАЛЬНОМ ВРЕМЕНИ
+     */
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'mafia-noir-syndicate';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+
+    async function initFirebaseBackend() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          throw new Error('Firebase config missing');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        firebaseReady = true;
+        updateOnlineBadge(true);
+        subscribeToPublicRooms();
+        checkAutoJoinFromURL();
+      } catch (err) {
+        console.warn('Локальный автономный режим (без облака):', err.message);
+        firebaseReady = false;
+        currentUser = { uid: 'local_' + Math.random().toString(36).slice(2, 10) };
+        updateOnlineBadge(false);
+        renderPublicRoomsList([]);
+      }
+    }
+
+    function updateOnlineBadge(isCloud) {
+      const el = document.getElementById('online-status-dot');
+      if (isCloud) {
+        el.className = 'inline-flex items-center gap-1 text-emerald-400 font-semibold';
+        el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Онлайн-сервер активен';
+      } else {
+        el.className = 'inline-flex items-center gap-1 text-amber-400 font-semibold';
+        el.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Локальный режим + ИИ';
+      }
+    }
+
+    /**
+     * 2. СИНТЕЗАТОР ЗВУКА (Web Audio API)
+     */
+    const AudioFX = {
+      ctx: null,
+      muted: false,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, type = 'sine', dur = 0.2, vol = 0.12, endFreq = null) {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur);
+      },
+      click() { this.tone(580, 'triangle', 0.08, 0.08); },
+      nightGong() {
+        this.tone(130.81, 'sine', 1.3, 0.22, 98);
+        setTimeout(() => this.tone(196, 'triangle', 0.9, 0.12, 146), 120);
+      },
+      dayChime() {
+        this.tone(440, 'triangle', 0.25, 0.14);
+        setTimeout(() => this.tone(554.37, 'triangle', 0.25, 0.14), 140);
+        setTimeout(() => this.tone(659.25, 'triangle', 0.45, 0.16), 280);
+      },
+      shot() {
+        this.tone(160, 'sawtooth', 0.35, 0.22, 42);
+      },
+      tick() {
+        this.tone(880, 'sine', 0.04, 0.04);
+      },
+      victory() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => this.tone(f, 'triangle', 0.35, 0.15), i * 130);
+        });
+      }
+    };
+
+    window.toggleAudio = function () {
+      AudioFX.muted = !AudioFX.muted;
+      document.getElementById('btn-audio').textContent = AudioFX.muted ? '🔇' : '🔊';
+    };
+
+    /**
+     * 3. СПРАВОЧНИК РОЛЕЙ «МАФИЯ: NOIR SYNDICATE»
+     */
+    const ROLES_META = {
+      citizen: {
+        id: 'citizen', name: 'Мирный житель', team: 'town', teamLabel: 'Мирный город',
+        emoji: '🎩', colorClass: 'text-emerald-300', badgeClass: 'bg-emerald-500/20 text-emerald-300',
+        desc: 'Честный горожанин. Днём участвует в обсуждении, ищет противоречия в словах и голосует на суде Линча.'
+      },
+      commissar: {
+        id: 'commissar', name: 'Комиссар (Шериф)', team: 'town', teamLabel: 'Мирный город',
+        emoji: '🕵️', colorClass: 'text-cyan-300', badgeClass: 'bg-cyan-500/20 text-cyan-300',
+        desc: 'Каждую ночь проверяет одного игрока и узнаёт, принадлежит ли тот к Мафии.'
+      },
+      doctor: {
+        id: 'doctor', name: 'Доктор', team: 'town', teamLabel: 'Мирный город',
+        emoji: '🩺', colorClass: 'text-sky-300', badgeClass: 'bg-sky-500/20 text-sky-300',
+        desc: 'Ночью выезжает на вызов и спасает одного игрока от покушения. Нельзя лечить одного и того же дважды подряд.'
+      },
+      beauty: {
+        id: 'beauty', name: 'Красотка (Алиби)', team: 'town', teamLabel: 'Мирный город',
+        emoji: '💃', colorClass: 'text-pink-300', badgeClass: 'bg-pink-500/20 text-pink-300',
+        desc: 'Очаровывает выбранного игрока ночью, полностью блокируя его ночное действие.'
+      },
+      mafia: {
+        id: 'mafia', name: 'Мафиози', team: 'mafia', teamLabel: 'Синдикат Мафии',
+        emoji: '🔫', colorClass: 'text-rose-400', badgeClass: 'bg-rose-500/25 text-rose-300',
+        desc: 'Член тайного синдиката. Знает своих сообщников, ночью участвует в устранении мирных жителей.'
+      },
+      don: {
+        id: 'don', name: 'Дон Мафии', team: 'mafia', teamLabel: 'Синдикат Мафии',
+        emoji: '👑', colorClass: 'text-rose-500', badgeClass: 'bg-rose-600/30 text-rose-200',
+        desc: 'Глава Синдиката. Принимает решающее слово в ночном устранении и дополнительно ищет Комиссара ночью.'
+      },
+      maniac: {
+        id: 'maniac', name: 'Маньяк', team: 'neutral', teamLabel: 'Одиночка',
+        emoji: '🗡️', colorClass: 'text-purple-400', badgeClass: 'bg-purple-500/25 text-purple-300',
+        desc: 'Играет сам за себя против города и мафии. Каждую ночь устраняет одну цель. Побеждает, оставшись 1 на 1.'
+      }
+    };
+
+    const AVATARS = ['🕵️', '🎩', '💃', '🤵', '🩺', '🚬', '🍷', '🕶️', '🎭', '🦊', '🐺', '🦉'];
+
+    const SHOP_FRAMES = [
+      { id: 'frame-default', name: 'Классика города',   price: 0,   title: '«Тень Переулка»',    desc: 'Стандартная стальная окантовка досье' },
+      { id: 'frame-gold',    name: 'Золото Арт-Деко',   price: 150, title: '«Золотой Магнат»',   desc: 'Сияющая золотая рамка элиты мегаполиса' },
+      { id: 'frame-crimson', name: 'Багровый Синдикат', price: 250, title: '«Крёстный Отец»',    desc: 'Тёмно-алое свечение для мастеров блефа' },
+      { id: 'frame-emerald', name: 'Изумрудный Закон',  price: 300, title: '«Гроза Преступности»',desc: 'Символ неподкупного шерифа города' },
+      { id: 'frame-royal',   name: 'Королевский Неон',  price: 500, title: '«Легенда Ночи»',     desc: 'Редчайшая неоновая рамка для высших рангов' },
+    ];
+
+    /**
+     * 4. ПРОФИЛЬ ИГРОКА И МЕТА-ПРОГРЕСС (ХРАНЕНИЕ В ПАМЯТИ И ОБЛАКЕ)
+     */
+    let profile = {
+      name: 'Детектив_' + Math.floor(100 + Math.random() * 899),
+      avatar: '🕵️',
+      frameId: 'frame-default',
+      unlockedFrames: ['frame-default'],
+      xp: 120,
+      chips: 300,
+      elo: 1000,
+      gamesPlayed: 0,
+      wins: 0,
+      mafiaWins: 0,
+      townWins: 0
+    };
+
+    // Личные заметки игрока на текущую партию: { targetId: 'safe' | 'sus' | 'mafia' }
+    let personalDossierMarks = {};
+    let personalClues = [];
+    let selectedNightTarget = null;
+    let selectedDonCheckTarget = null;
+
+    function renderProfileAndShop() {
+      document.getElementById('input-player-name').value = profile.name;
+      document.getElementById('header-avatar').textContent = profile.avatar;
+      document.getElementById('header-chips').textContent = profile.chips;
+      document.getElementById('header-elo').textContent = `${profile.elo} ELO`;
+      document.getElementById('profile-stats-badge').textContent = `Побед: ${profile.wins} / Матчей: ${profile.gamesPlayed}`;
+
+      const shopBal = document.getElementById('shop-chips-balance');
+      if (shopBal) shopBal.textContent = profile.chips;
+
+      const level = Math.floor(profile.xp / 250) + 1;
+      const pct = ((profile.xp % 250) / 250) * 100;
+      const rankTitles = ['Новичок', 'Информатор', 'Сыщик', 'Консильери', 'Босс Синдиката', 'Легенда Города'];
+      const rankName = rankTitles[Math.min(rankTitles.length - 1, level - 1)];
+      document.getElementById('header-rank-name').textContent = `${rankName} (Ур. ${level})`;
+      document.getElementById('header-xp-bar').style.width = `${Math.max(10, pct)}%`;
+
+      const prevBox = document.getElementById('preview-avatar-box');
+      prevBox.textContent = profile.avatar;
+      prevBox.className = `w-20 h-20 rounded-2xl bg-slate-900 flex items-center justify-center text-4xl shrink-0 ${profile.frameId}`;
+
+      const frameObj = SHOP_FRAMES.find(f => f.id === profile.frameId) || SHOP_FRAMES[0];
+      document.getElementById('preview-title').textContent = frameObj.title;
+
+      // Сетка аватаров
+      document.getElementById('avatar-picker-grid').innerHTML = AVATARS.map(av => `
+        <button onclick="selectProfileAvatar('${av}')"
+          class="py-2 rounded-xl text-xl transition border ${profile.avatar === av ? 'bg-amber-500/25 border-amber-400 scale-105' : 'bg-slate-950/70 border-slate-800 hover:bg-slate-800'}">
+          ${av}
+        </button>
+      `).join('');
+
+      // Достижения
+      const achs = [
+        { title: 'Первый выход в свет', desc: 'Сыграть 1 партию', done: profile.gamesPlayed >= 1 },
+        { title: 'Голос справедливости', desc: 'Победить за Мирный город', done: profile.townWins >= 1 },
+        { title: 'Тень Синдиката', desc: 'Победить за Мафию', done: profile.mafiaWins >= 1 },
+        { title: 'Ветеран улиц', desc: 'Одержать 5 побед', done: profile.wins >= 5 },
+      ];
+      const doneCount = achs.filter(a => a.done).length;
+      document.getElementById('achievements-counter').textContent = `${doneCount} / ${achs.length}`;
+      document.getElementById('achievements-list').innerHTML = achs.map(a => `
+        <div class="p-2.5 rounded-xl border ${a.done ? 'bg-amber-500/10 border-amber-400/40 text-amber-100' : 'bg-slate-950/60 border-slate-800 text-slate-500'} flex items-center gap-2.5">
+          <span class="text-base">${a.done ? '🏅' : '🔒'}</span>
+          <div>
+            <div class="text-xs font-bold">${a.title}</div>
+            <div class="text-[10px] opacity-80">${a.desc}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // Бутик рамок
+      document.getElementById('shop-items-container').innerHTML = SHOP_FRAMES.map(item => {
+        const owned = profile.unlockedFrames.includes(item.id);
+        const equipped = profile.frameId === item.id;
+        return `
+          <div class="p-4 rounded-2xl bg-slate-900/90 border ${equipped ? 'border-amber-400' : 'border-slate-800'} flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-slate-950 flex items-center justify-center text-2xl shrink-0 ${item.id}">
+                ${profile.avatar}
+              </div>
+              <div>
+                <div class="text-sm font-bold text-white">${item.name}</div>
+                <div class="text-[11px] text-amber-300 font-semibold">${item.title}</div>
+                <p class="text-[10px] text-slate-400 mt-0.5">${item.desc}</p>
+              </div>
+            </div>
+            ${
+              owned
+                ? `<button onclick="equipFrame('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-bold ${equipped ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-white'} shrink-0">
+                    ${equipped ? 'Надето' : 'Надеть'}
+                   </button>`
+                : `<button onclick="buyFrame('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-noir font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shrink-0">
+                    ${item.price} 🪙
+                   </button>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      // Энциклопедия ролей
+      document.getElementById('rules-roles-grid').innerHTML = Object.values(ROLES_META).map(r => `
+        <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-start gap-3">
+          <div class="w-11 h-11 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center text-2xl shrink-0">
+            ${r.emoji}
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-noir font-bold text-sm text-white">${r.name}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.badgeClass}">${r.teamLabel}</span>
+            </div>
+            <p class="text-slate-300 mt-1 leading-relaxed">${r.desc}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.handleProfileNameChange = function (val) {
+      const trimmed = val.trim();
+      if (trimmed) profile.name = trimmed;
+    };
+
+    window.selectProfileAvatar = function (av) {
+      AudioFX.click();
+      profile.avatar = av;
+      renderProfileAndShop();
+    };
+
+    window.equipFrame = function (frameId) {
+      AudioFX.click();
+      profile.frameId = frameId;
+      renderProfileAndShop();
+    };
+
+    window.buyFrame = function (frameId) {
+      const item = SHOP_FRAMES.find(f => f.id === frameId);
+      if (!item) return;
+      if (profile.chips < item.price) {
+        showToast('Недостаточно фишек 🪙! Сыграйте партию, чтобы заработать награду.', 'error');
+        return;
+      }
+      AudioFX.victory();
+      profile.chips -= item.price;
+      profile.unlockedFrames.push(frameId);
+      profile.frameId = frameId;
+      renderProfileAndShop();
+      showToast(`Приобретено: ${item.name} (${item.title})!`, 'success');
+    };
+
+    /**
+     * 5. УПРАВЛЕНИЕ ОНЛАЙН-КОМНАТАМИ (FIRESTORE + FALLBACK)
+     */
+    let currentRoomId = null;
+    let currentRoomData = null;
+    let roomUnsubscribe = null;
+    let hostLoopTimer = null;
+    let lastKnownPhaseKey = '';
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function subscribeToPublicRooms() {
+      if (!firebaseReady || !db) return;
+      const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'mafia_rooms');
+      onSnapshot(
+        roomsCol,
+        snapshot => {
+          const rooms = [];
+          snapshot.forEach(docSnap => {
+            const d = docSnap.data();
+            if (d && d.isPublic && d.status === 'lobby' && Array.isArray(d.players) && d.players.length > 0) {
+              rooms.push({ id: docSnap.id, ...d });
+            }
+          });
+          renderPublicRoomsList(rooms);
+        },
+        err => console.error('Ошибка чтения комнат:', err)
+      );
+    }
+
+    function renderPublicRoomsList(rooms) {
+      const listEl = document.getElementById('public-rooms-list');
+      const countEl = document.getElementById('public-rooms-count');
+      countEl.textContent = `Активных столов: ${rooms.length}`;
+
+      if (rooms.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400 text-center">
+            Сейчас нет свободных открытых столов. Создайте свой стол и пригласите друзей или добавьте ИИ-игроков!
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = rooms.map(r => `
+        <div class="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800 hover:border-amber-400/50 flex items-center justify-between gap-3 transition">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-noir font-bold text-sm text-amber-300">Стол #${r.id}</span>
+              <span class="text-xs text-slate-400">Хост: <strong class="text-white">${r.hostName}</strong></span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">
+              Игроков: <strong class="text-emerald-400">${r.players.length} / 12</strong> • День ${r.settings?.daySec || 65}с
+            </div>
+          </div>
+          <button onclick="joinSpecificRoom('${r.id}')" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-noir font-bold text-xs transition">
+            Войти →
+          </button>
+        </div>
+      `).join('');
+    }
+
+    window.createOnlineRoom = async function (isPublic) {
+      AudioFX.click();
+      const code = generateRoomCode();
+      const myPlayer = {
+        uid: currentUser.uid,
+        name: profile.name,
+        avatar: profile.avatar,
+        frameId: profile.frameId,
+        isBot: false,
+        alive: true,
+        role: 'citizen'
+      };
+
+      const initialRoom = {
+        id: code,
+        hostUid: currentUser.uid,
+        hostName: profile.name,
+        isPublic: !!isPublic,
+        status: 'lobby', // lobby | night | day | gameover
+        dayNumber: 1,
+        phaseEndTime: 0,
+        players: [myPlayer],
+        settings: {
+          preset: 'classic',
+          mafia: 2,
+          don: 0,
+          commissar: 1,
+          doctor: 1,
+          beauty: 0,
+          maniac: 0,
+          daySec: 65,
+          nightSec: 28,
+          revealRole: true
+        },
+        chat: [
+          { sender: 'СИСТЕМА', text: `Стол #${code} открыт. Пригласите друзей или добавьте ИИ-игроков!`, channel: 'all', ts: Date.now() }
+        ],
+        nightActions: {},
+        dayVotes: {},
+        lastDoctorTarget: null,
+        morningNews: [],
+        winnerInfo: null
+      };
+
+      await saveRoomState(code, initialRoom);
+      enterRoomSubscription(code, initialRoom);
+    };
+
+    window.joinRoomByCode = async function () {
+      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('Введите корректный 6-значный код комнаты!', 'error');
+        return;
+      }
+      await joinSpecificRoom(code);
+    };
+
+    window.joinSpecificRoom = async function (code) {
+      AudioFX.click();
+      if (!firebaseReady || !db) {
+        showToast('В локальном режиме создайте комнату и добавьте ИИ-игроков.', 'info');
+        return;
+      }
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'mafia_rooms', code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          showToast(`Комната #${code} не найдена.`, 'error');
+          return;
+        }
+        const room = snap.data();
+        if (room.status !== 'lobby') {
+          showToast('В этой комнате уже идёт партия!', 'error');
+          return;
+        }
+        if (room.players.length >= 12) {
+          showToast('За столом уже максимум (12) игроков.', 'error');
+          return;
+        }
+
+        const alreadyIn = room.players.some(p => p.uid === currentUser.uid);
+        if (!alreadyIn) {
+          room.players.push({
+            uid: currentUser.uid,
+            name: profile.name,
+            avatar: profile.avatar,
+            frameId: profile.frameId,
+            isBot: false,
+            alive: true,
+            role: 'citizen'
+          });
+          room.chat.push({
+            sender: 'СИСТЕМА',
+            text: `${profile.avatar} ${profile.name} присоединился к столу.`,
+            channel: 'all',
+            ts: Date.now()
+          });
+          await setDoc(ref, room);
+        }
+        enterRoomSubscription(code, room);
+      } catch (e) {
+        showToast('Ошибка подключения к комнате.', 'error');
+      }
+    };
+
+    function checkAutoJoinFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('room');
+      if (code) {
+        document.getElementById('join-code-input').value = code.toUpperCase();
+        joinSpecificRoom(code.toUpperCase());
+      }
+    }
+
+    async function saveRoomState(code, data) {
+      currentRoomData = data;
+      if (firebaseReady && db) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'mafia_rooms', code);
+        await setDoc(ref, data);
+      } else {
+        handleRoomUpdate(data);
+      }
+    }
+
+    function enterRoomSubscription(code, initialData) {
+      currentRoomId = code;
+      if (roomUnsubscribe) roomUnsubscribe();
+
+      if (firebaseReady && db) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'mafia_rooms', code);
+        roomUnsubscribe = onSnapshot(
+          ref,
+          snap => {
+            if (!snap.exists()) {
+              showToast('Комната была закрыта хостом.', 'info');
+              cleanupRoomAndGoHome();
+              return;
+            }
+            handleRoomUpdate(snap.data());
+          },
+          err => console.error('Sync error:', err)
+        );
+      } else {
+        handleRoomUpdate(initialData);
+      }
+    }
+
+    window.leaveCurrentRoom = async function () {
+      AudioFX.click();
+      const code = currentRoomId;
+      const room = currentRoomData;
+      cleanupRoomAndGoHome();
+
+      if (firebaseReady && db && code && room) {
+        try {
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'mafia_rooms', code);
+          const remaining = room.players.filter(p => p.uid !== currentUser.uid);
+          const humanLeft = remaining.filter(p => !p.isBot);
+          if (humanLeft.length === 0) {
+            await deleteDoc(ref);
+          } else {
+            room.players = remaining;
+            if (room.hostUid === currentUser.uid) {
+              room.hostUid = humanLeft[0].uid;
+              room.hostName = humanLeft[0].name;
+            }
+            await setDoc(ref, room);
+          }
+        } catch (e) {}
+      }
+    };
+
+    window.confirmLeaveToMainMenu = function () {
+      if (currentRoomId) leaveCurrentRoom();
+    };
+
+    function cleanupRoomAndGoHome() {
+      if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+      clearInterval(hostLoopTimer);
+      currentRoomId = null;
+      currentRoomData = null;
+      lastKnownPhaseKey = '';
+
+      document.body.classList.remove('theme-day');
+      document.body.classList.add('theme-night');
+      document.getElementById('screen-lobby').classList.add('hidden');
+      document.getElementById('screen-game').classList.add('hidden');
+      document.getElementById('screen-gameover').classList.add('hidden');
+      document.getElementById('screen-gameover').classList.remove('flex');
+      document.getElementById('screen-home').classList.remove('hidden');
+    }
+
+    window.copyInviteLink = function () {
+      if (!currentRoomId) return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${currentRoomId}`;
+      const inp = document.createElement('input');
+      inp.value = url;
+      document.body.appendChild(inp);
+      inp.select();
+      document.execCommand('copy');
+      inp.remove();
+      AudioFX.click();
+      showToast(`Ссылка-приглашение для стола #${currentRoomId} скопирована!`, 'success');
+    };
+
+    /**
+     * 6. ЛОББИ: ДОБАВЛЕНИЕ ИИ-БОТОВ И НАСТРОЙКА БАЛАНСА РОЛЕЙ
+     */
+    const BOT_PROFILES = [
+      { name: 'Виктор_Дон',     avatar: '🤵', frameId: 'frame-gold' },
+      { name: 'Елена_Нуар',     avatar: '💃', frameId: 'frame-crimson' },
+      { name: 'Артур_Сыщик',    avatar: '🕵️', frameId: 'frame-emerald' },
+      { name: 'София_Тень',     avatar: '🍷', frameId: 'frame-default' },
+      { name: 'Марк_Консильери',avatar: '🕶️', frameId: 'frame-gold' },
+      { name: 'Доктор_Громов',  avatar: '🩺', frameId: 'frame-default' },
+      { name: 'Алиса_Лиса',     avatar: '🦊', frameId: 'frame-royal' },
+      { name: 'Волк_Одиночка',  avatar: '🐺', frameId: 'frame-crimson' },
+      { name: 'Маэстро_Блефа',  avatar: '🎭', frameId: 'frame-default' },
+      { name: 'Филин_Ночи',     avatar: '🦉', frameId: 'frame-emerald' },
+    ];
+
+    window.addAIBotToLobby = async function () {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      if (currentRoomData.players.length >= 12) {
+        showToast('За столом уже максимум (12) участников.', 'error');
+        return;
+      }
+      AudioFX.click();
+      const usedNames = new Set(currentRoomData.players.map(p => p.name));
+      const candidate = BOT_PROFILES.find(b => !usedNames.has(b.name)) || {
+        name: `Агент_${currentRoomData.players.length + 1}`,
+        avatar: AVATARS[currentRoomData.players.length % AVATARS.length],
+        frameId: 'frame-default'
+      };
+
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      room.players.push({
+        uid: 'bot_' + Math.random().toString(36).slice(2, 8),
+        name: candidate.name,
+        avatar: candidate.avatar,
+        frameId: candidate.frameId,
+        isBot: true,
+        alive: true,
+        role: 'citizen'
+      });
+
+      // Автоматически подстраиваем рекомендуемое число ролей под размер стола
+      autoBalanceRolesForCount(room);
+      await saveRoomState(currentRoomId, room);
+    };
+
+    window.removePlayerFromLobby = async function (targetUid) {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      if (targetUid === currentUser.uid) return;
+      AudioFX.click();
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      room.players = room.players.filter(p => p.uid !== targetUid);
+      autoBalanceRolesForCount(room);
+      await saveRoomState(currentRoomId, room);
+    };
+
+    function autoBalanceRolesForCount(room) {
+      const n = room.players.length;
+      if (room.settings.preset === 'syndicate' && n >= 7) {
+        room.settings.mafia = 1;
+        room.settings.don = 1;
+        room.settings.commissar = 1;
+        room.settings.doctor = 1;
+        room.settings.beauty = n >= 8 ? 1 : 0;
+        room.settings.maniac = n >= 9 ? 1 : 0;
+      } else {
+        room.settings.mafia = n >= 7 ? 2 : 1;
+        room.settings.don = 0;
+        room.settings.commissar = 1;
+        room.settings.doctor = n >= 5 ? 1 : 0;
+        room.settings.beauty = 0;
+        room.settings.maniac = 0;
+      }
+    }
+
+    window.applyRolePreset = async function (preset) {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      AudioFX.click();
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      room.settings.preset = preset;
+      autoBalanceRolesForCount(room);
+      await saveRoomState(currentRoomId, room);
+    };
+
+    window.adjustRoleCount = async function (roleKey, delta) {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      AudioFX.click();
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const cur = room.settings[roleKey] || 0;
+      const next = Math.max(0, Math.min(4, cur + delta));
+      room.settings[roleKey] = next;
+      await saveRoomState(currentRoomId, room);
+    };
+
+    window.updateRoomSettingsFromUI = async function () {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      room.settings.daySec = parseInt(document.getElementById('cfg-day-sec').value, 10) || 65;
+      room.settings.nightSec = parseInt(document.getElementById('cfg-night-sec').value, 10) || 28;
+      room.settings.revealRole = document.getElementById('cfg-reveal-role').checked;
+      await saveRoomState(currentRoomId, room);
+    };
+
+    window.sendLobbyChat = async function (e) {
+      e.preventDefault();
+      const input = document.getElementById('lobby-chat-input');
+      const text = input.value.trim();
+      if (!text || !currentRoomData) return;
+      input.value = '';
+      AudioFX.click();
+
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      room.chat.push({
+        sender: `${profile.avatar} ${profile.name}`,
+        text,
+        channel: 'all',
+        ts: Date.now()
+      });
+      if (room.chat.length > 50) room.chat = room.chat.slice(-50);
+      await saveRoomState(currentRoomId, room);
+    };
+
+    /**
+     * 7. ЦЕНТРАЛЬНЫЙ ОБРАБОТЧИК СОСТОЯНИЯ КОМНАТЫ (РЕАЛЬНОЕ ВРЕМЯ)
+     */
+    function handleRoomUpdate(room) {
+      currentRoomData = room;
+      const isHost = room.hostUid === currentUser.uid;
+
+      // Запускаем или останавливаем цикл хоста
+      clearInterval(hostLoopTimer);
+      if (isHost && (room.status === 'night' || room.status === 'day')) {
+        hostLoopTimer = setInterval(() => runHostGameTick(), 1000);
+      }
+
+      if (room.status === 'lobby') {
+        renderLobbyScreen(room, isHost);
+      } else if (room.status === 'night' || room.status === 'day') {
+        renderActiveGameScreen(room);
+      } else if (room.status === 'gameover') {
+        renderGameOverScreen(room);
+      }
+    }
+
+    function renderLobbyScreen(room, isHost) {
+      document.getElementById('screen-home').classList.add('hidden');
+      document.getElementById('screen-game').classList.add('hidden');
+      document.getElementById('screen-gameover').classList.add('hidden');
+      document.getElementById('screen-gameover').classList.remove('flex');
+      document.getElementById('screen-lobby').classList.remove('hidden');
+      document.getElementById('screen-lobby').classList.add('flex');
+
+      document.getElementById('lobby-room-code').textContent = room.id;
+      document.getElementById('lobby-host-name').textContent = room.hostName;
+      document.getElementById('lobby-visibility-badge').textContent = room.isPublic ? 'Открытый стол' : 'Приватный стол';
+      document.getElementById('lobby-players-count').textContent = `${room.players.length} / 12`;
+
+      // Участники
+      document.getElementById('lobby-players-list').innerHTML = room.players.map(p => `
+        <div class="p-2.5 rounded-2xl bg-slate-950/85 border border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-lg ${p.frameId || 'frame-default'}">
+              ${p.avatar}
+            </span>
+            <div>
+              <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${p.uid === room.hostUid ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px]">ХОСТ</span>' : ''}
+                ${p.isBot ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px]">ИИ</span>' : ''}
+              </div>
+              <div class="text-[10px] text-slate-400">${p.isBot ? 'Умный ИИ-игрок' : 'В сети'}</div>
+            </div>
+          </div>
+          ${
+            isHost && p.uid !== currentUser.uid
+              ? `<button onclick="removePlayerFromLobby('${p.uid}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-900 text-[11px] text-slate-300">✕</button>`
+              : ''
+          }
+        </div>
+      `).join('');
+
+      // Настройки ролей
+      const cfgRoles = [
+        { key: 'mafia',     label: '🔫 Мафиози' },
+        { key: 'don',       label: '👑 Дон Мафии' },
+        { key: 'commissar', label: '🕵️ Комиссар' },
+        { key: 'doctor',    label: '🩺 Доктор' },
+        { key: 'beauty',    label: '💃 Красотка' },
+        { key: 'maniac',    label: '🗡️ Маньяк' },
+      ];
+      document.getElementById('roles-config-list').innerHTML = cfgRoles.map(r => `
+        <div class="flex items-center justify-between bg-slate-950/75 px-3 py-1.5 rounded-xl border border-slate-800/80">
+          <span class="font-semibold text-slate-200">${r.label}</span>
+          <div class="flex items-center gap-2">
+            ${isHost ? `<button onclick="adjustRoleCount('${r.key}', -1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">-</button>` : ''}
+            <span class="font-noir font-bold text-amber-300 w-4 text-center">${room.settings[r.key] || 0}</span>
+            ${isHost ? `<button onclick="adjustRoleCount('${r.key}', 1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">+</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('cfg-day-sec').value = room.settings.daySec;
+      document.getElementById('cfg-night-sec').value = room.settings.nightSec;
+      document.getElementById('cfg-reveal-role').checked = room.settings.revealRole;
+
+      // Блокировка контролов для не-хоста
+      document.getElementById('btn-add-bot').style.display = isHost ? 'flex' : 'none';
+      document.getElementById('settings-lock-hint').textContent = isHost ? 'Вы хост стола' : 'Настраивает хост';
+      document.querySelectorAll('.host-control').forEach(el => el.disabled = !isHost);
+
+      const startBtn = document.getElementById('btn-start-match');
+      if (!isHost) {
+        startBtn.disabled = true;
+        startBtn.textContent = '⏳ ОЖИДАЕМ СТАРТА ОТ ХОСТА...';
+      } else if (room.players.length < 4) {
+        startBtn.disabled = true;
+        startBtn.textContent = `🎬 НУЖНО ЕЩЁ ${4 - room.players.length} ИГР. (ИЛИ ДОБАВЬТЕ ИИ)`;
+      } else {
+        startBtn.disabled = false;
+        startBtn.textContent = `🎬 НАЧАТЬ ПАРТИЮ (${room.players.length} ИГРОКОВ)`;
+      }
+
+      // Чат лобби
+      const chatBox = document.getElementById('lobby-chat-box');
+      chatBox.innerHTML = room.chat.map(m => `
+        <div class="p-2 rounded-xl bg-slate-950/90 border border-slate-800/80">
+          <strong class="text-amber-300">${m.sender}:</strong> <span class="text-slate-200">${m.text}</span>
+        </div>
+      `).join('');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    /**
+     * 8. СТАРТ ПАРТИИ, РАЗДАЧА РОЛЕЙ И HOST-AUTHORITATIVE ENGINE
+     */
+    window.startMafiaGame = async function () {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const n = room.players.length;
+      if (n < 4) {
+        showToast('Для старта нужно минимум 4 игрока! Нажмите «+ Добавить ИИ-игрока».', 'error');
+        return;
+      }
+
+      // Собираем колоду ролей
+      const s = room.settings;
+      const deck = [];
+      for (let i = 0; i < (s.mafia || 0); i++) deck.push('mafia');
+      for (let i = 0; i < (s.don || 0); i++) deck.push('don');
+      for (let i = 0; i < (s.commissar || 0); i++) deck.push('commissar');
+      for (let i = 0; i < (s.doctor || 0); i++) deck.push('doctor');
+      for (let i = 0; i < (s.beauty || 0); i++) deck.push('beauty');
+      for (let i = 0; i < (s.maniac || 0); i++) deck.push('maniac');
+
+      // Гарантируем хотя бы 1 мафию и остальное заполняем мирными жителями
+      while (deck.length > n - 1) deck.pop();
+      if (!deck.includes('mafia') && !deck.includes('don')) deck.push('mafia');
+      while (deck.length < n) deck.push('citizen');
+
+      // Перемешиваем Фишером-Йейтсом
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+
+      room.players.forEach((p, idx) => {
+        p.role = deck[idx];
+        p.alive = true;
+      });
+
+      room.status = 'night';
+      room.dayNumber = 1;
+      room.phaseEndTime = Date.now() + (room.settings.nightSec * 1000);
+      room.nightActions = {};
+      room.dayVotes = {};
+      room.lastDoctorTarget = null;
+      room.morningNews = [];
+      room.chat = [
+        { sender: 'ВЕДУЩИЙ', text: 'Наступила первая ночь. Город засыпает... Познакомьтесь со своей картой роли!', channel: 'all', ts: Date.now() }
+      ];
+
+      // Сразу планируем ночные ходы ИИ-ботов
+      scheduleBotNightActions(room);
+      await saveRoomState(currentRoomId, room);
+    };
+
+    function scheduleBotNightActions(room) {
+      const alivePlayers = room.players.filter(p => p.alive);
+      const mafiaIds = new Set(alivePlayers.filter(p => p.role === 'mafia' || p.role === 'don').map(p => p.uid));
+
+      alivePlayers.forEach(bot => {
+        if (!bot.isBot) return;
+        const others = alivePlayers.filter(p => p.uid !== bot.uid);
+        if (others.length === 0) return;
+
+        if (bot.role === 'mafia' || bot.role === 'don') {
+          const nonMafia = others.filter(p => !mafiaIds.has(p.uid));
+          if (nonMafia.length > 0) {
+            const victim = nonMafia[Math.floor(Math.random() * nonMafia.length)];
+            room.nightActions[bot.uid] = { type: 'kill', targetUid: victim.uid };
+          }
+        } else if (bot.role === 'commissar') {
+          const target = others[Math.floor(Math.random() * others.length)];
+          room.nightActions[bot.uid] = { type: 'check', targetUid: target.uid };
+        } else if (bot.role === 'doctor') {
+          const candidates = alivePlayers.filter(p => p.uid !== room.lastDoctorTarget);
+          const target = candidates[Math.floor(Math.random() * candidates.length)] || bot;
+          room.nightActions[bot.uid] = { type: 'heal', targetUid: target.uid };
+        } else if (bot.role === 'beauty') {
+          const target = others[Math.floor(Math.random() * others.length)];
+          room.nightActions[bot.uid] = { type: 'block', targetUid: target.uid };
+        } else if (bot.role === 'maniac') {
+          const target = others[Math.floor(Math.random() * others.length)];
+          room.nightActions[bot.uid] = { type: 'maniac_kill', targetUid: target.uid };
+        }
+      });
+    }
+
+    // Тик таймера хоста (раз в секунду)
+    async function runHostGameTick() {
+      if (!currentRoomData || currentRoomData.hostUid !== currentUser.uid) return;
+      const room = currentRoomData;
+      const now = Date.now();
+
+      if (room.status === 'night') {
+        // Проверяем, сделали ли все активные живые игроки свой ночной ход
+        const activeRoles = room.players.filter(p => p.alive && p.role !== 'citizen');
+        const allActed = activeRoles.every(p => !!room.nightActions[p.uid]);
+
+        if (now >= room.phaseEndTime || (allActed && now >= room.phaseEndTime - (room.settings.nightSec - 6) * 1000)) {
+          await resolveNightPhaseHost();
+        }
+      } else if (room.status === 'day') {
+        const alivePlayers = room.players.filter(p => p.alive);
+        const allVoted = alivePlayers.every(p => !!room.dayVotes[p.uid]);
+
+        if (now >= room.phaseEndTime || allVoted) {
+          await resolveDayVotingHost();
+        }
+      }
+    }
+
+    // Расчёт итогов ночи хостом
+    async function resolveNightPhaseHost() {
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const actions = room.nightActions || {};
+      const headlines = [];
+
+      // 1. Блокировка от Красотки
+      let blockedUid = null;
+      for (const [actorUid, act] of Object.entries(actions)) {
+        const actor = room.players.find(p => p.uid === actorUid);
+        if (actor && actor.alive && actor.role === 'beauty' && act.targetUid) {
+          blockedUid = act.targetUid;
+          break;
+        }
+      }
+
+      // 2. Лечение Доктора
+      let healedUid = null;
+      for (const [actorUid, act] of Object.entries(actions)) {
+        const actor = room.players.find(p => p.uid === actorUid);
+        if (actor && actor.alive && actor.role === 'doctor' && actorUid !== blockedUid && act.targetUid) {
+          healedUid = act.targetUid;
+          room.lastDoctorTarget = healedUid;
+          break;
+        }
+      }
+
+      // 3. Выбор жертвы Мафии (приоритет у Дона или большинство голосов мафии)
+      const mafiaVotes = {};
+      let donTarget = null;
+      for (const [actorUid, act] of Object.entries(actions)) {
+        const actor = room.players.find(p => p.uid === actorUid);
+        if (actor && actor.alive && (actor.role === 'mafia' || actor.role === 'don') && actorUid !== blockedUid && act.targetUid) {
+          mafiaVotes[act.targetUid] = (mafiaVotes[act.targetUid] || 0) + 1;
+          if (actor.role === 'don') donTarget = act.targetUid;
+        }
+      }
+      let mafiaVictimUid = donTarget;
+      if (!mafiaVictimUid) {
+        let bestCount = 0;
+        for (const [tUid, cnt] of Object.entries(mafiaVotes)) {
+          if (cnt > bestCount) { bestCount = cnt; mafiaVictimUid = tUid; }
+        }
+      }
+
+      // 4. Жертва Маньяка
+      let maniacVictimUid = null;
+      for (const [actorUid, act] of Object.entries(actions)) {
+        const actor = room.players.find(p => p.uid === actorUid);
+        if (actor && actor.alive && actor.role === 'maniac' && actorUid !== blockedUid && act.targetUid) {
+          maniacVictimUid = act.targetUid;
+          break;
+        }
+      }
+
+      // Применяем результаты покушений
+      const victimsSet = new Set();
+      if (mafiaVictimUid) {
+        if (mafiaVictimUid === healedUid) {
+          headlines.push('🩺 Ночью на одного из жителей было совершено покушение, но Доктор вовремя спас ему жизнь!');
+        } else {
+          victimsSet.add(mafiaVictimUid);
+        }
+      }
+      if (maniacVictimUid && maniacVictimUid !== mafiaVictimUid) {
+        if (maniacVictimUid === healedUid) {
+          headlines.push('🩺 Доктор вытащил с того света жертву ночного нападения!');
+        } else {
+          victimsSet.add(maniacVictimUid);
+        }
+      }
+
+      if (victimsSet.size === 0 && headlines.length === 0) {
+        headlines.push('🕊️ Удивительно, но эта ночь прошла абсолютно спокойно — никто не пострадал.');
+      } else {
+        victimsSet.forEach(vUid => {
+          const victim = room.players.find(p => p.uid === vUid);
+          if (victim && victim.alive) {
+            victim.alive = false;
+            const roleStr = room.settings.revealRole ? ` (Роль: ${ROLES_META[victim.role].name})` : '';
+            headlines.push(`💀 Трагедия на рассвете: обнаружено тело ${victim.avatar} ${victim.name}${roleStr}.`);
+          }
+        });
+      }
+
+      room.morningNews = headlines;
+      room.chat.push({
+        sender: 'ГАЗЕТА УТРА',
+        text: headlines.join(' '),
+        channel: 'all',
+        ts: Date.now()
+      });
+
+      // Проверяем, не закончилась ли игра после ночи
+      const winCheck = evaluateWinner(room);
+      if (winCheck) {
+        room.status = 'gameover';
+        room.winnerInfo = winCheck;
+        await saveRoomState(currentRoomId, room);
+        return;
+      }
+
+      // Переходим в фазу Дня
+      room.status = 'day';
+      room.phaseEndTime = Date.now() + (room.settings.daySec * 1000);
+      room.dayVotes = {};
+
+      // ИИ-боты пишут осмысленные реплики днём и голосуют
+      scheduleBotDayBehavior(room);
+      await saveRoomState(currentRoomId, room);
+    }
+
+    function scheduleBotDayBehavior(room) {
+      const aliveBots = room.players.filter(p => p.alive && p.isBot);
+      const aliveAll = room.players.filter(p => p.alive);
+
+      aliveBots.forEach((bot, idx) => {
+        // Реплика в дневной чат
+        setTimeout(async () => {
+          if (!currentRoomData || currentRoomData.status !== 'day' || currentRoomData.hostUid !== currentUser.uid) return;
+          const fresh = JSON.parse(JSON.stringify(currentRoomData));
+          const bObj = fresh.players.find(p => p.uid === bot.uid);
+          if (!bObj || !bObj.alive) return;
+
+          const others = fresh.players.filter(p => p.alive && p.uid !== bot.uid);
+          const randomOther = others[Math.floor(Math.random() * others.length)];
+          let phrase = 'Нужно внимательно проанализировать, кому выгодна эта ночь.';
+
+          if (bObj.role === 'mafia' || bObj.role === 'don') {
+            const townTarget = others.find(p => p.role !== 'mafia' && p.role !== 'don');
+            phrase = townTarget
+              ? `Я видел, как ${townTarget.name} нервничал перед рассветом. Предлагаю присмотреться к нему.`
+              : 'Я мирный житель, давайте не будем спешить с выводами.';
+          } else if (bObj.role === 'commissar' && fresh.nightActions[bot.uid]?.targetUid) {
+            const checked = fresh.players.find(p => p.uid === fresh.nightActions[bot.uid].targetUid);
+            if (checked) {
+              const isBad = checked.role === 'mafia' || checked.role === 'don';
+              phrase = isBad
+                ? `Внимание городу! Я Комиссар, ночью проверил ${checked.name} — это МАФИЯ! Голосуем в него!`
+                : `Могу подтвердить, что ${checked.name} — мирный житель.`;
+            }
+          } else if (randomOther) {
+            const templates = [
+              `Мне кажется подозрительным ${randomOther.name}, слишком аккуратно подбирает слова.`,
+              `Давайте послушаем всех по кругу, пока не хочу голосовать наугад.`,
+              `Кто-нибудь может дать алиби на прошлую ночь?`
+            ];
+            phrase = templates[idx % templates.length];
+          }
+
+          fresh.chat.push({
+            sender: `${bObj.avatar} ${bObj.name}`,
+            text: phrase,
+            channel: 'all',
+            ts: Date.now()
+          });
+          await saveRoomState(currentRoomId, fresh);
+        }, 2500 + idx * 2400);
+
+        // Голос бота на суде Линча
+        setTimeout(async () => {
+          if (!currentRoomData || currentRoomData.status !== 'day' || currentRoomData.hostUid !== currentUser.uid) return;
+          const fresh = JSON.parse(JSON.stringify(currentRoomData));
+          const bObj = fresh.players.find(p => p.uid === bot.uid);
+          if (!bObj || !bObj.alive || fresh.dayVotes[bot.uid]) return;
+
+          const candidates = fresh.players.filter(p => p.alive && p.uid !== bot.uid);
+          if (bObj.role === 'mafia' || bObj.role === 'don') {
+            const nonMaf = candidates.filter(p => p.role !== 'mafia' && p.role !== 'don');
+            fresh.dayVotes[bot.uid] = nonMaf.length > 0 ? nonMaf[Math.floor(Math.random() * nonMaf.length)].uid : 'skip';
+          } else {
+            fresh.dayVotes[bot.uid] = Math.random() < 0.72 && candidates.length > 0
+              ? candidates[Math.floor(Math.random() * candidates.length)].uid
+              : 'skip';
+          }
+          await saveRoomState(currentRoomId, fresh);
+        }, 6000 + idx * 1800);
+      });
+    }
+
+    // Расчёт итогов дневного голосования хостом
+    async function resolveDayVotingHost() {
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const votes = room.dayVotes || {};
+      const tally = {};
+
+      Object.values(votes).forEach(targetUid => {
+        tally[targetUid] = (tally[targetUid] || 0) + 1;
+      });
+
+      let chosenUid = 'skip';
+      let maxV = 0;
+      let tie = false;
+
+      for (const [uid, cnt] of Object.entries(tally)) {
+        if (cnt > maxV) { maxV = cnt; chosenUid = uid; tie = false; }
+        else if (cnt === maxV) { tie = true; }
+      }
+
+      if (tie || chosenUid === 'skip' || maxV === 0) {
+        room.chat.push({
+          sender: 'СУД ЛИНЧА',
+          text: 'Горожане не пришли к единому решению (ничья или пропуск). Никто не казнён.',
+          channel: 'all',
+          ts: Date.now()
+        });
+      } else {
+        const exiled = room.players.find(p => p.uid === chosenUid);
+        if (exiled && exiled.alive) {
+          exiled.alive = false;
+          const roleStr = room.settings.revealRole ? ` Его роль: ${ROLES_META[exiled.role].name}.` : '';
+          room.chat.push({
+            sender: 'СУД ЛИНЧА',
+            text: `⚖️ Решением большинства город покидает ${exiled.avatar} ${exiled.name}.${roleStr}`,
+            channel: 'all',
+            ts: Date.now()
+          });
+        }
+      }
+
+      const winCheck = evaluateWinner(room);
+      if (winCheck) {
+        room.status = 'gameover';
+        room.winnerInfo = winCheck;
+        await saveRoomState(currentRoomId, room);
+        return;
+      }
+
+      // Переходим в следующую Ночь
+      room.status = 'night';
+      room.dayNumber += 1;
+      room.phaseEndTime = Date.now() + (room.settings.nightSec * 1000);
+      room.nightActions = {};
+      room.dayVotes = {};
+      room.morningNews = [];
+      room.chat.push({
+        sender: 'ВЕДУЩИЙ',
+        text: `Наступила Ночь ${room.dayNumber}. Город погружается во тьму...`,
+        channel: 'all',
+        ts: Date.now()
+      });
+
+      scheduleBotNightActions(room);
+      await saveRoomState(currentRoomId, room);
+    }
+
+    function evaluateWinner(room) {
+      const alive = room.players.filter(p => p.alive);
+      const mafiaCount = alive.filter(p => p.role === 'mafia' || p.role === 'don').length;
+      const maniacCount = alive.filter(p => p.role === 'maniac').length;
+      const townCount = alive.filter(p => p.role !== 'mafia' && p.role !== 'don' && p.role !== 'maniac').length;
+
+      if (mafiaCount === 0 && maniacCount === 0) {
+        return {
+          side: 'town',
+          title: 'ПОБЕДА МИРНОГО ГОРОДА!',
+          desc: 'Все члены преступного Синдиката и одиночки обезврежены. В городе снова царит закон!'
+        };
+      }
+      if (maniacCount > 0 && alive.length <= 2 && mafiaCount === 0) {
+        return {
+          side: 'neutral',
+          title: 'ПОБЕДА МАНЬЯКА!',
+          desc: 'Неуловимый одиночка перехитрил и мирных жителей, и мафию!'
+        };
+      }
+      if (mafiaCount >= (townCount + maniacCount)) {
+        return {
+          side: 'mafia',
+          title: 'ПОБЕДА СИНДИКАТА МАФИИ!',
+          desc: 'Мафия захватила полную власть над ночным городом!'
+        };
+      }
+      return null;
+    }
+
+    /**
+     * 9. ОТРИСОВКА ИГРОВОГО ЭКРАНА (НОЧЬ / ДЕНЬ / ДЕЙСТВИЯ / ЧАТ)
+     */
+    function renderActiveGameScreen(room) {
+      document.getElementById('screen-home').classList.add('hidden');
+      document.getElementById('screen-lobby').classList.add('hidden');
+      document.getElementById('screen-gameover').classList.add('hidden');
+      document.getElementById('screen-gameover').classList.remove('flex');
+      document.getElementById('screen-game').classList.remove('hidden');
+      document.getElementById('screen-game').classList.add('flex');
+
+      const me = room.players.find(p => p.uid === currentUser.uid) || room.players[0];
+      const myRole = ROLES_META[me.role] || ROLES_META.citizen;
+      const isNight = room.status === 'night';
+
+      // Звук смены фазы и тема оформления
+      const phaseKey = `${room.status}_${room.dayNumber}`;
+      if (phaseKey !== lastKnownPhaseKey) {
+        lastKnownPhaseKey = phaseKey;
+        selectedNightTarget = null;
+        if (isNight) {
+          AudioFX.nightGong();
+          document.body.classList.remove('theme-day');
+          document.body.classList.add('theme-night');
+        } else {
+          AudioFX.dayChime();
+          document.body.classList.remove('theme-night');
+          document.body.classList.add('theme-day');
+        }
+      }
+
+      // Шапка фазы
+      const aliveCount = room.players.filter(p => p.alive).length;
+      document.getElementById('game-alive-counter').textContent = `В живых: ${aliveCount} / ${room.players.length}`;
+
+      if (isNight) {
+        document.getElementById('game-phase-icon').textContent = '🌙';
+        document.getElementById('game-phase-title').textContent = `НОЧЬ ${room.dayNumber} — ГОРОД ЗАСЫПАЕТ`;
+        document.getElementById('game-phase-subtitle').textContent = 'Мафия и специальные роли делают свой тайный выбор.';
+      } else {
+        document.getElementById('game-phase-icon').textContent = '☀️';
+        document.getElementById('game-phase-title').textContent = `ДЕНЬ ${room.dayNumber} — ОБСУЖДЕНИЕ И СУД`;
+        document.getElementById('game-phase-subtitle').textContent = 'Обсудите ночные события и проголосуйте против подозреваемого.';
+      }
+
+      // Таймер обратного отсчёта
+      const secsLeft = Math.max(0, Math.ceil((room.phaseEndTime - Date.now()) / 1000));
+      const timerEl = document.getElementById('game-phase-timer');
+      timerEl.textContent = `${secsLeft}с`;
+      if (secsLeft <= 7) timerEl.classList.add('timer-urgent');
+      else timerEl.classList.remove('timer-urgent');
+
+      // Утренняя газета (только днём)
+      const paperEl = document.getElementById('morning-newspaper');
+      if (!isNight && room.morningNews && room.morningNews.length > 0) {
+        paperEl.classList.remove('hidden');
+        document.getElementById('newspaper-day-label').textContent = `Утро ${room.dayNumber}-го дня`;
+        document.getElementById('newspaper-headlines').innerHTML = room.morningNews.map(line => `<p>${line}</p>`).join('');
+      } else {
+        paperEl.classList.add('hidden');
+      }
+
+      // Карточка роли игрока
+      document.getElementById('my-role-emoji').textContent = myRole.emoji;
+      document.getElementById('my-role-name').textContent = myRole.name;
+      document.getElementById('my-role-desc').textContent = myRole.desc;
+      const teamBadge = document.getElementById('my-role-team-badge');
+      teamBadge.textContent = myRole.teamLabel;
+      teamBadge.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase ${myRole.badgeClass}`;
+
+      // Союзники по мафии
+      let extraText = me.alive ? 'Статус: В игре' : '💀 Вы выбыли из игры (режим призрака)';
+      if (me.role === 'mafia' || me.role === 'don') {
+        const allies = room.players.filter(p => p.uid !== me.uid && (p.role === 'mafia' || p.role === 'don'));
+        if (allies.length > 0) {
+          extraText = `🤝 Союзники по Синдикату: ${allies.map(a => `${a.avatar} ${a.name}`).join(', ')}`;
+        }
+      }
+      document.getElementById('my-role-extra-info').textContent = extraText;
+
+      // Панель ночного действия
+      const myNightAct = room.nightActions ? room.nightActions[me.uid] : null;
+      const promptEl = document.getElementById('night-action-prompt');
+      const statusPill = document.getElementById('action-status-pill');
+
+      if (!me.alive) {
+        statusPill.textContent = 'Призрак';
+        promptEl.textContent = 'Вы наблюдаете за городом со стороны. Вы можете общаться в чате призраков.';
+      } else if (!isNight) {
+        statusPill.textContent = 'Дневной суд';
+        const myVote = room.dayVotes ? room.dayVotes[me.uid] : null;
+        promptEl.textContent = myVote
+          ? '✅ Ваш голос на суде Линча учтён! Ожидаем остальных горожан.'
+          : 'Нажмите «Голос» напротив подозреваемого игрока в списке по центру.';
+      } else {
+        // Ночь и игрок жив
+        if (me.role === 'citizen') {
+          statusPill.textContent = 'Сон';
+          promptEl.textContent = 'Мирные жители спят ночью. Вы можете делать пометки (🟢/🟡/🔴) в досье игроков.';
+        } else if (myNightAct) {
+          const targetObj = room.players.find(p => p.uid === myNightAct.targetUid);
+          statusPill.textContent = 'Выбор сделан ✓';
+          promptEl.textContent = `✅ Ночное действие подтверждено. Цель: ${targetObj ? targetObj.name : 'Выбрана'}. Ожидаем рассвета...`;
+        } else {
+          statusPill.textContent = 'Ваш ход!';
+          const actionPrompts = {
+            mafia: '🔫 Выберите жертву для ночного устранения Синдикатом.',
+            don: '👑 Выберите цель для устранения Мафией.',
+            commissar: '🕵️ Выберите игрока для ночной проверки документов (Мафия или Мирный).',
+            doctor: '🩺 Выберите игрока, которого защитите этой ночью (нельзя лечить одного дважды подряд).',
+            beauty: '💃 Выберите игрока, чьё ночное действие вы заблокируете.',
+            maniac: '🗡️ Выберите цель для ночного нападения.'
+          };
+          promptEl.textContent = actionPrompts[me.role] || 'Выберите цель в списке игроков.';
+        }
+      }
+
+      // Журнал личных улик
+      const cluesEl = document.getElementById('personal-clues-log');
+      if (personalClues.length > 0) {
+        cluesEl.innerHTML = personalClues.map(c =>
+          `<div class="p-2 rounded-lg bg-slate-950/80 border border-amber-500/25 text-amber-100">${c}</div>`
+        ).join('');
+      }
+
+      // Список игроков за столом (Центральная колонка)
+      document.getElementById('players-grid-title').textContent = isNight ? 'Выбор цели (Ночь)' : 'Суд Линча (Голосование)';
+      const dayControls = document.getElementById('day-vote-controls');
+      if (!isNight && me.alive) {
+        dayControls.classList.remove('hidden');
+        document.getElementById('btn-day-skip').disabled = !!(room.dayVotes && room.dayVotes[me.uid]);
+      } else {
+        dayControls.classList.add('hidden');
+      }
+
+      document.getElementById('game-players-grid').innerHTML = room.players.map(p => {
+        const isMe = p.uid === me.uid;
+        const isAllyMafia = (me.role === 'mafia' || me.role === 'don') && (p.role === 'mafia' || p.role === 'don');
+        const mark = personalDossierMarks[p.uid] || '';
+        const markIcon = mark === 'safe' ? '🟢' : mark === 'sus' ? '🟡' : mark === 'mafia' ? '🔴' : '⚪';
+
+        // Подсчёт дневных голосов против этого игрока
+        const votesAgainst = !isNight && room.dayVotes
+          ? Object.values(room.dayVotes).filter(v => v === p.uid).length
+          : 0;
+
+        // Определяем, доступна ли кнопка действия для этого игрока
+        let actionBtnHtml = '';
+        if (me.alive && p.alive) {
+          if (isNight && me.role !== 'citizen' && !myNightAct) {
+            const canTargetSelf = me.role === 'doctor' && room.lastDoctorTarget !== p.uid;
+            const forbiddenDoctor = me.role === 'doctor' && room.lastDoctorTarget === p.uid;
+            const forbiddenMafia = (me.role === 'mafia' || me.role === 'don') && isAllyMafia;
+
+            if ((!isMe || canTargetSelf) && !forbiddenDoctor && !forbiddenMafia) {
+              const btnLabels = {
+                mafia: '🔫 Устранить', don: '👑 Устранить', commissar: '🕵️ Проверить',
+                doctor: '🩺 Лечить', beauty: '💃 Блокировать', maniac: '🗡️ Напасть'
+              };
+              actionBtnHtml = `<button onclick="submitNightAction('${p.uid}')" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition shrink-0">
+                ${btnLabels[me.role] || 'Выбрать'}
+              </button>`;
+            }
+          } else if (!isNight && !isMe && !(room.dayVotes && room.dayVotes[me.uid])) {
+            actionBtnHtml = `<button onclick="submitDayVote('${p.uid}')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition shrink-0">
+              ⚖️ Голос
+            </button>`;
+          }
+        }
+
+        return `
+          <div class="p-2.5 rounded-2xl border ${p.alive ? 'bg-slate-950/85 border-slate-800' : 'bg-slate-950/40 border-slate-900 opacity-50'} flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button onclick="cycleDossierMark('${p.uid}')" class="text-sm hover:scale-125 transition" title="Пометить игрока в досье">
+                ${markIcon}
+              </button>
+              <span class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-lg shrink-0 ${p.frameId || 'frame-default'}">
+                ${p.alive ? p.avatar : '💀'}
+              </span>
+              <div class="truncate">
+                <div class="text-xs font-bold text-white truncate flex items-center gap-1.5">
+                  <span>${p.name} ${isMe ? '(Вы)' : ''}</span>
+                  ${isAllyMafia && !isMe ? '<span class="px-1.5 py-0.2 rounded bg-rose-500/25 text-rose-300 text-[9px]">МАФИЯ</span>' : ''}
+                </div>
+                <div class="text-[10px] text-slate-400">
+                  ${
+                    !p.alive
+                      ? (room.settings.revealRole ? `Выбыл • ${ROLES_META[p.role].name}` : 'Выбыл из игры')
+                      : (!isNight ? `Голосов против: <strong class="text-amber-300">${votesAgainst}</strong>` : 'В городе')
+                  }
+                </div>
+              </div>
+            </div>
+            ${actionBtnHtml}
+          </div>
+        `;
+      }).join('');
+
+      // Настройка каналов чата
+      const chatBadge = document.getElementById('chat-channel-badge');
+      const chatLock = document.getElementById('chat-lock-status');
+      const chatInput = document.getElementById('game-chat-input');
+      const chatSendBtn = document.getElementById('btn-game-chat-send');
+      const quickBar = document.getElementById('quick-phrases-bar');
+
+      let canWriteChat = false;
+      let activeChannel = 'all';
+
+      if (!me.alive) {
+        activeChannel = 'dead';
+        canWriteChat = true;
+        chatBadge.textContent = '👻 Чат призраков';
+        chatBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-purple-500/20 text-purple-300';
+        chatLock.textContent = 'Видят только выбывшие';
+        quickBar.classList.add('hidden');
+      } else if (isNight) {
+        if (me.role === 'mafia' || me.role === 'don') {
+          activeChannel = 'mafia';
+          canWriteChat = true;
+          chatBadge.textContent = '🔫 Тайный чат Мафии';
+          chatBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-rose-500/25 text-rose-300';
+          chatLock.textContent = 'Слышат только свои';
+          quickBar.classList.add('hidden');
+        } else {
+          canWriteChat = false;
+          chatBadge.textContent = '🌙 Ночная тишина';
+          chatBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-400';
+          chatLock.textContent = 'Чат закрыт до утра';
+          quickBar.classList.add('hidden');
+        }
+      } else {
+        activeChannel = 'all';
+        canWriteChat = true;
+        chatBadge.textContent = '☀️ Общий чат города';
+        chatBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300';
+        chatLock.textContent = 'Открыт для обсуждения';
+        quickBar.classList.remove('hidden');
+      }
+
+      chatInput.disabled = !canWriteChat;
+      chatSendBtn.disabled = !canWriteChat;
+      chatInput.placeholder = canWriteChat ? 'Напишите сообщение...' : 'Ночью город спит...';
+
+      // Фильтрация сообщений чата по правам доступа
+      const visibleMsgs = (room.chat || []).filter(m => {
+        if (m.channel === 'all') return true;
+        if (m.channel === 'mafia' && (me.role === 'mafia' || me.role === 'don' || !me.alive)) return true;
+        if (m.channel === 'dead' && !me.alive) return true;
+        return false;
+      });
+
+      const chatBox = document.getElementById('game-chat-messages');
+      chatBox.innerHTML = visibleMsgs.map(m => {
+        let style = 'bg-slate-950/85 border-slate-800/80';
+        let nameColor = 'text-amber-300';
+        if (m.channel === 'mafia') { style = 'bg-rose-950/45 border-rose-500/30'; nameColor = 'text-rose-400'; }
+        if (m.channel === 'dead')  { style = 'bg-purple-950/40 border-purple-500/30'; nameColor = 'text-purple-300'; }
+        return `
+          <div class="p-2.5 rounded-xl border ${style}">
+            <strong class="${nameColor}">${m.sender}:</strong> <span class="text-slate-200">${m.text}</span>
+          </div>
+        `;
+      }).join('');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    /**
+     * 10. ДЕЙСТВИЯ ИГРОКА В МАТЧЕ (НОЧЬ, ДЕНЬ, ДОСЬЕ, ЧАТ)
+     */
+    window.cycleDossierMark = function (targetUid) {
+      AudioFX.click();
+      const order = ['', 'safe', 'sus', 'mafia'];
+      const cur = personalDossierMarks[targetUid] || '';
+      personalDossierMarks[targetUid] = order[(order.indexOf(cur) + 1) % order.length];
+      renderActiveGameScreen(currentRoomData);
+    };
+
+    window.submitNightAction = async function (targetUid) {
+      if (!currentRoomData || currentRoomData.status !== 'night') return;
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const me = room.players.find(p => p.uid === currentUser.uid);
+      if (!me || !me.alive || me.role === 'citizen') return;
+
+      const actionTypeMap = {
+        mafia: 'kill', don: 'kill', commissar: 'check',
+        doctor: 'heal', beauty: 'block', maniac: 'maniac_kill'
+      };
+      room.nightActions[me.uid] = { type: actionTypeMap[me.role], targetUid };
+
+      // Если игрок Комиссар — сразу записываем результат проверки в его личный журнал!
+      if (me.role === 'commissar') {
+        AudioFX.click();
+        const target = room.players.find(p => p.uid === targetUid);
+        if (target) {
+          const isMafia = target.role === 'mafia' || target.role === 'don';
+          const verdict = isMafia ? '🔴 МАФИЯ!' : '🟢 Мирный житель';
+          personalClues.unshift(`Ночь ${room.dayNumber}: Проверка ${target.avatar} ${target.name} → ${verdict}`);
+          showToast(`Результат проверки ${target.name}: ${verdict}`, isMafia ? 'error' : 'success');
+        }
+      } else if (me.role === 'mafia' || me.role === 'don') {
+        AudioFX.shot();
+        const target = room.players.find(p => p.uid === targetUid);
+        room.chat.push({
+          sender: `🔫 ${me.name}`,
+          text: `Предлагаю устранить этой ночью: ${target ? target.name : 'цель'}.`,
+          channel: 'mafia',
+          ts: Date.now()
+        });
+      } else {
+        AudioFX.click();
+      }
+
+      await saveRoomState(currentRoomId, room);
+    };
+
+    window.submitDayVote = async function (targetUid) {
+      if (!currentRoomData || currentRoomData.status !== 'day') return;
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const me = room.players.find(p => p.uid === currentUser.uid);
+      if (!me || !me.alive || room.dayVotes[me.uid]) return;
+
+      AudioFX.click();
+      room.dayVotes[me.uid] = targetUid;
+      const targetName = targetUid === 'skip'
+        ? 'пропуск голосования'
+        : (room.players.find(p => p.uid === targetUid)?.name || 'игрока');
+
+      room.chat.push({
+        sender: 'ГОЛОСОВАНИЕ',
+        text: `${me.avatar} ${me.name} отдал голос за: ${targetName}.`,
+        channel: 'all',
+        ts: Date.now()
+      });
+
+      await saveRoomState(currentRoomId, room);
+    };
+
+    window.sendQuickGamePhrase = async function (text) {
+      await postGameChatMessage(text);
+    };
+
+    window.handleGameChatSubmit = async function (e) {
+      e.preventDefault();
+      const input = document.getElementById('game-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      await postGameChatMessage(text);
+    };
+
+    async function postGameChatMessage(text) {
+      if (!currentRoomData) return;
+      const room = JSON.parse(JSON.stringify(currentRoomData));
+      const me = room.players.find(p => p.uid === currentUser.uid);
+      if (!me) return;
+
+      let channel = 'all';
+      if (!me.alive) channel = 'dead';
+      else if (room.status === 'night') {
+        if (me.role === 'mafia' || me.role === 'don') channel = 'mafia';
+        else return;
+      }
+
+      AudioFX.click();
+      room.chat.push({
+        sender: `${me.avatar} ${me.name}`,
+        text,
+        channel,
+        ts: Date.now()
+      });
+      if (room.chat.length > 70) room.chat = room.chat.slice(-70);
+      await saveRoomState(currentRoomId, room);
+    }
+
+    /**
+     * 11. ЭКРАН ФИНАЛА ПАРТИИ И НАЧИСЛЕНИЕ РЕЙТИНГА / ОПЫТА
+     */
+    let lastAwardedGameKey = '';
+
+    function renderGameOverScreen(room) {
+      clearInterval(hostLoopTimer);
+      document.getElementById('screen-game').classList.add('hidden');
+      const goEl = document.getElementById('screen-gameover');
+      goEl.classList.remove('hidden');
+      goEl.classList.add('flex');
+
+      const info = room.winnerInfo || { side: 'town', title: 'ИГРА ОКОНЧЕНА', desc: '' };
+      document.getElementById('go-winner-title').textContent = info.title;
+      document.getElementById('go-winner-desc').textContent = info.desc;
+
+      const me = room.players.find(p => p.uid === currentUser.uid) || room.players[0];
+      const mySide = (me.role === 'mafia' || me.role === 'don') ? 'mafia' : (me.role === 'maniac' ? 'neutral' : 'town');
+      const didWin = mySide === info.side;
+
+      const xpEarned = didWin ? 220 : 90;
+      const chipsEarned = didWin ? 160 : 60;
+      const eloDelta = didWin ? '+24' : '-12';
+
+      document.getElementById('go-reward-xp').textContent = `+${xpEarned} XP`;
+      document.getElementById('go-reward-chips').textContent = `+${chipsEarned} 🪙`;
+      document.getElementById('go-reward-elo').textContent = eloDelta;
+
+      // Начисляем прогресс один раз за матч
+      const gameKey = `${room.id}_${room.dayNumber}_${info.side}`;
+      if (lastAwardedGameKey !== gameKey) {
+        lastAwardedGameKey = gameKey;
+        AudioFX.victory();
+        profile.gamesPlayed += 1;
+        profile.xp += xpEarned;
+        profile.chips += chipsEarned;
+        profile.elo = Math.max(800, profile.elo + (didWin ? 24 : -12));
+        if (didWin) {
+          profile.wins += 1;
+          if (mySide === 'mafia') profile.mafiaWins += 1;
+          if (mySide === 'town') profile.townWins += 1;
+        }
+        renderProfileAndShop();
+      }
+
+      document.getElementById('go-roles-summary').innerHTML = room.players.map(p => {
+        const rMeta = ROLES_META[p.role] || ROLES_META.citizen;
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 truncate">
+              <span class="text-lg">${p.avatar}</span>
+              <span class="text-xs font-bold text-white truncate">${p.name}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${rMeta.badgeClass} shrink-0">
+              ${rMeta.emoji} ${rMeta.name}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.returnToLobbyFromGameover = async function () {
+      AudioFX.click();
+      personalDossierMarks = {};
+      personalClues = [];
+      if (currentRoomData && currentRoomData.hostUid === currentUser.uid) {
+        const room = JSON.parse(JSON.stringify(currentRoomData));
+        room.status = 'lobby';
+        room.dayNumber = 1;
+        room.nightActions = {};
+        room.dayVotes = {};
+        room.morningNews = [];
+        room.winnerInfo = null;
+        room.players.forEach(p => { p.alive = true; p.role = 'citizen'; });
+        room.chat.push({
+          sender: 'СИСТЕМА',
+          text: 'Новая партия готова к запуску! Настройте роли и начинайте.',
+          channel: 'all',
+          ts: Date.now()
+        });
+        await saveRoomState(currentRoomId, room);
+      } else {
+        document.getElementById('screen-gameover').classList.add('hidden');
+        document.getElementById('screen-gameover').classList.remove('flex');
+        document.getElementById('screen-lobby').classList.remove('hidden');
+      }
+    };
+
+    /**
+     * 12. МОДАЛЬНЫЕ ОКНА И УВЕДОМЛЕНИЯ
+     */
+    window.openModal = function (id) {
+      AudioFX.click();
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    };
+
+    window.closeModal = function (id) {
+      AudioFX.click();
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    };
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const styles = {
+        info:    'bg-slate-900/95 border-amber-400/40 text-amber-100',
+        success: 'bg-emerald-950/95 border-emerald-400/50 text-emerald-100',
+        error:   'bg-rose-950/95 border-rose-500/60 text-rose-100'
+      };
+      div.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold text-center transition-all duration-300 ${styles[type] || styles.info}`;
+      div.textContent = msg;
+      box.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 300);
+      }, 3200);
+    }
+
+    // Локальное обновление таймера UI каждую секунду
+    setInterval(() => {
+      if (currentRoomData && (currentRoomData.status === 'night' || currentRoomData.status === 'day')) {
+        const secsLeft = Math.max(0, Math.ceil((currentRoomData.phaseEndTime - Date.now()) / 1000));
+        const timerEl = document.getElementById('game-phase-timer');
+        if (timerEl) timerEl.textContent = `${secsLeft}с`;
+        if (secsLeft > 0 && secsLeft <= 5) AudioFX.tick();
+      }
+    }, 1000);
+
+    // Инициализация при запуске страницы
+    window.onload = function () {
+      renderProfileAndShop();
+      initFirebaseBackend();
+    };
+  </script>
+</body>
+</html>
